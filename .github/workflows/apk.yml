@@ -1,0 +1,82 @@
+name: Sigitas APK
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pruefung Spiel-Code
+        run: |
+          for f in web/*.js; do [ -e "$f" ] || continue; node --check "$f" || exit 1; done
+          for f in web/*.html; do
+            python3 -c "import re,sys;s=open(sys.argv[1]).read();open('/tmp/spiel.js','w').write('\n'.join(re.findall(r'<script>(.*?)</script>',s,re.S)))" "$f"
+            node --check /tmp/spiel.js || { echo "Fehler in $f"; exit 1; }
+          done
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.7'
+
+      - name: Projekt anlegen
+        run: |
+          J=app/app/src/main/java/de/schroeter/sigitas
+          mkdir -p $J app/app/src/main/res/drawable-nodpi app/app/src/main/assets/web
+          cp android/*.java $J/
+          cp android/AndroidManifest.xml app/app/src/main/AndroidManifest.xml
+          cp android/ic_launcher.png app/app/src/main/res/drawable-nodpi/ic_launcher.png
+          cp android/app-build.gradle app/app/build.gradle
+          cp android/projekt-build.gradle app/build.gradle
+          cp android/gradle.properties app/gradle.properties
+          cp android/settings.gradle app/settings.gradle
+          cp web/* app/app/src/main/assets/web/
+
+      - name: Signatur-Schluessel (einmal erzeugen, dann im Projekt aufbewahren)
+        run: |
+          # Immer derselbe Schluessel, sonst laesst sich die App nicht ueberinstallieren.
+          if [ ! -f signatur/sigitas.jks ]; then
+            mkdir -p signatur
+            keytool -genkeypair -keystore signatur/sigitas.jks -storepass sigitas -keypass sigitas -alias sigitas -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Sigitas"
+            if [ "${{ github.ref }}" = "refs/heads/main" ]; then
+              git config user.name "Sigitas Bau"; git config user.email "sigitas@users.noreply.github.com"
+              git add signatur/sigitas.jks && git commit -m "Signatur-Schluessel angelegt [skip ci]" && git push || echo "Schluessel konnte nicht gespeichert werden"
+            fi
+          fi
+          cp signatur/sigitas.jks app/app/sigitas.jks
+
+      - name: APK bauen
+        run: |
+          cd app
+          gradle assembleDebug --no-daemon --console=plain > build.log 2>&1 || {
+            grep -E "error:|What went wrong" -A4 build.log | head -60
+            exit 1
+          }
+          cp app/build/outputs/apk/debug/app-debug.apk ../Sigitas.apk
+
+      - name: APK als Download bereitstellen (nur auf main)
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "sigitas-${{ github.run_number }}" Sigitas.apk --repo "${{ github.repository }}" --title "Sigitas ${{ github.run_number }}" --notes "Sigitas: Склад-Хаос"
+
+      - name: APK als Artefakt (Test auf Zweigen)
+        if: github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@v4
+        with:
+          name: Sigitas-APK
+          path: Sigitas.apk

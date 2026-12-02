@@ -1,0 +1,42 @@
+plugins {
+    id 'com.android.application'
+}
+
+android {
+    namespace 'de.schroeter.sigitas'
+    compileSdk 34
+
+    defaultConfig {
+        applicationId 'de.schroeter.sigitas'
+        minSdk 26
+        targetSdk 34
+        versionCode Integer.parseInt(System.getenv('GITHUB_RUN_NUMBER') ?: '1')
+        versionName '1.' + (System.getenv('GITHUB_RUN_NUMBER') ?: '0')
+    }
+
+    signingConfigs {
+        sigitas {
+            storeFile file('sigitas.jks')
+            storePassword 'sigitas'
+            keyAlias 'sigitas'
+            keyPassword 'sigitas'
+        }
+    }
+
+    buildTypes {
+        debug {
+            signingConfig signingConfigs.sigitas
+        }
+    }
+
+    packaging {
+        resources { excludes += ['META-INF/*.kotlin_module'] }
+    }
+
+    compileOptions {
+        sourceCompatibility JavaVersion.VERSION_17
+        targetCompatibility JavaVersion.VERSION_17
+    }
+}
+
+
