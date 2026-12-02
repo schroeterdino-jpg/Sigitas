@@ -8,7 +8,7 @@ canvas{position:fixed;left:50%;top:50%;transform:translate(-50%,-50%)}
 .b{position:fixed;display:none;align-items:center;justify-content:center;border-radius:50%;width:78px;height:78px;background:rgba(255,255,255,.2);border:3px solid rgba(255,255,255,.6);color:#fff;font-weight:bold;font-size:13px;touch-action:none;text-align:center;line-height:1.1;bottom:calc(12px + env(safe-area-inset-bottom))}
 .b.sel{background:rgba(255,220,0,.4);border-color:#ffe600}
 .b.leer{opacity:.35}
-#i0{right:calc(12px + env(safe-area-inset-right))}#i1{right:calc(98px + env(safe-area-inset-right))}#i2{right:calc(184px + env(safe-area-inset-right))}#i3{right:calc(270px + env(safe-area-inset-right))}
+#i0{left:calc(12px + env(safe-area-inset-left))}#i1{left:calc(98px + env(safe-area-inset-left))}#i2{left:calc(184px + env(safe-area-inset-left))}#i3{left:calc(270px + env(safe-area-inset-left))}
 #upd{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.6);z-index:5}
 #upd .box{background:#222;color:#fff;border:2px solid #d4ff1f;border-radius:14px;padding:16px 20px;max-width:70%;text-align:center}
 #u-bar{height:10px;background:#444;border-radius:5px;margin:10px 0;display:none}#u-fill{height:10px;background:#d4ff1f;border-radius:5px;width:0}
@@ -47,10 +47,11 @@ const SFX = {
 };
 // ---------- Daten
 const BOSS = [
-  { id: "L", name: "Herr Haken", x: 215, y: 232, s: .86, hair: "#6a4426", glasses: true, shirt: "#d5dae4", tie: "#2a3550" },
-  { id: "M", name: "Herr Wichtig", x: 410, y: 262, s: .98, bald: true, shirt: "#f4f4f4", tie: "#c8322a" },
-  { id: "R", name: "Herr Stempel", x: 640, y: 292, s: 1.1, hair: "#6a4426", shirt: "#8fb6e8", tie: null }
+  { id: "L", name: "Herr Haken", x: 120, y: 148, s: .66, tb: { x: 85, y: 131, w: 70, h: 120 }, hair: "#6a4426", glasses: true, shirt: "#d5dae4", tie: "#2a3550" },
+  { id: "M", name: "Herr Wichtig", x: 400, y: 214, s: .66, tb: { x: 325, y: 200, w: 150, h: 70 }, bald: true, shirt: "#f4f4f4", tie: "#c8322a" },
+  { id: "R", name: "Herr Stempel", x: 705, y: 190, s: .66, tb: { x: 670, y: 173, w: 70, h: 120 }, hair: "#6a4426", shirt: "#8fb6e8", tie: null }
 ];
+const KX = 630, KY = 372;
 const ITEMS = [{ n: "Flieger", dmg: 10, ammo: 99, t: .45 }, { n: "Locher", dmg: 22, ammo: 5, t: .7 }, { n: "Kaffee", dmg: 16, ammo: 4, t: .6 }, { n: "Torte", dmg: 32, ammo: 2, t: .75 }];
 const COMPL = [
   ["Meine Stunden stimmen nicht!", "Das klären wir nächste Woche."], ["Zu viel Arbeit und zu wenig Leute!", "Wir sind da in einem Prozess."], ["Wer hat meinen Urlaub gestrichen?", "Das war nicht ich, das war das System."],
@@ -70,7 +71,7 @@ function endRound() { phase = 2; phT = 0; const b = pick(BOSS.filter(b => b.hp >
 function refresh() { ITEMS.forEach((it, i) => { const e = $("i" + i); e.style.display = state === "play" && phase === 1 ? "flex" : "none"; e.textContent = it.n + (it.ammo < 99 ? " " + ammo[i] : ""); e.classList.toggle("sel", i === item); e.classList.toggle("leer", ammo[i] <= 0); }); }
 function throwAt(b) {
   if (state !== "play" || phase !== 1 || cd > 0 || ammo[item] <= 0) return; ac(); const it = ITEMS[item]; ammo[item]--; cd = it.t; SFX.throw();
-  const sx = 110, sy = 288, tx = b.x, ty = b.y - 62 * b.s; shots.push({ x: sx, y: sy, sx, sy, tx, ty, b, k: item, t: 0, dur: .55 + Math.abs(tx - sx) / 1400, spin: rnd(-14, 14), ret: false }); emp = .25; refresh();
+  const sx = KX + 16, sy = KY - 70, tx = b.x, ty = b.y - 42 * b.s - 10; shots.push({ x: sx, y: sy, sx, sy, tx, ty, b, k: item, t: 0, dur: .55 + Math.abs(tx - sx) / 1400, spin: rnd(-14, 14), ret: false }); emp = .25; refresh();
 }
 let emp = 0;
 function hitBoss(s) {
@@ -95,7 +96,7 @@ function update(dt) {
   if (phase === 0 && phT > 3) { phase = 1; phT = 0; refresh(); }
   else if (phase === 1) {
     for (const b of BOSS) { if (b.hp <= 0) { b.blk = 0; continue; } b.nb -= dt; if (b.blk > 0) b.blk -= dt; else if (b.nb <= 0) { b.blk = 1.0; b.nb = rnd(2.2, 4); } }
-    for (const s of shots) { s.t += dt; const k = Math.min(1, s.t / s.dur); s.x = s.sx + (s.tx - s.sx) * k; s.y = s.sy + (s.ty - s.sy) * k - Math.sin(k * Math.PI) * (s.ret ? 40 : 90); s.rot = (s.rot || 0) + s.spin * dt; if (k >= 1 && !s.done) { s.done = true; if (!s.ret) hitBoss(s); } }
+    for (const s of shots) { s.t += dt; const k = Math.min(1, s.t / s.dur); s.x = s.sx + (s.tx - s.sx) * k; s.y = s.sy + (s.ty - s.sy) * k - Math.sin(k * Math.PI) * (s.ret ? 30 : 60); s.rot = (s.rot || 0) + s.spin * dt; if (k >= 1 && !s.done) { s.done = true; if (!s.ret) hitBoss(s); } }
     shots = shots.filter(s => !s.done);
     if (phT > 18 || BOSS.every(b => b.hp <= 0) && phT > 2) { endRound(); refresh(); }
   } else if (phase === 2 && phT > 3.4) {
@@ -109,7 +110,7 @@ cv.addEventListener("pointerdown", e => {
   if (x > W - 120 && y < 36 && state !== "play") { soundOn = !soundOn; if (!soundOn) { try { speechSynthesis.cancel(); } catch (z) { } } return; }
   if (state !== "play") { tap(); return; }
   if (phase !== 1) return;
-  let best2 = null, bd = 1e9; for (const b of BOSS) { const dx = Math.abs(x - b.x), dy = Math.abs(y - (b.y - 60 * b.s)); if (dx < 70 * b.s + 20 && dy < 85 * b.s + 20 && dx + dy < bd) { bd = dx + dy; best2 = b; } } if (best2) throwAt(best2);
+  let best2 = null, bd = 1e9; for (const b of BOSS) { const dx = Math.abs(x - b.x), dy = Math.abs(y - (b.y - 40 * b.s)); if (dx < 60 && dy < 70 && dx + dy < bd) { bd = dx + dy; best2 = b; } } if (best2) throwAt(best2);
 });
 ITEMS.forEach((it, i) => { const e = $("i" + i); e.addEventListener("pointerdown", ev => { ev.preventDefault(); if (ammo[i] > 0) { item = i; ac(); SFX.ping(); refresh(); } }); });
 addEventListener("keydown", e => { if (e.key >= "1" && e.key <= "4") { const i = +e.key - 1; if (ammo[i] > 0) { item = i; refresh(); } } else if (e.key === "Enter" || e.key === " ") tap(); else if (e.key === "ArrowLeft") throwAt(BOSS[0]); else if (e.key === "ArrowDown") throwAt(BOSS[1]); else if (e.key === "ArrowRight") throwAt(BOSS[2]); });
@@ -127,33 +128,35 @@ window.pjUpdate = (st, x) => {
 $("u-no").onclick = () => { U.style.display = "none"; }; $("u-yes").onclick = () => { if (window.PJ && PJ.installieren) PJ.installieren(); };
 // ---------- Zeichnen
 function drawRoom() {
-  // Decke und Wand
-  ctx.fillStyle = "#dfe3ea"; ctx.fillRect(0, 0, W, H); ctx.fillStyle = "#c8ced8"; ctx.fillRect(0, 0, W, 26);
-  for (let x = 90; x < W; x += 220) { ctx.fillStyle = "#fffbe0"; ctx.fillRect(x, 20, 90, 7); ctx.fillStyle = "rgba(255,250,210,.12)"; ctx.beginPath(); ctx.moveTo(x, 27); ctx.lineTo(x + 90, 27); ctx.lineTo(x + 150, 250); ctx.lineTo(x - 60, 250); ctx.fill(); }
-  // Glaswand zur Halle: oben durchsichtig, unten Sichtschutz
-  const gy0 = 44, gy1 = 218, gm = 132;
-  ctx.fillStyle = "#6c7a96"; ctx.fillRect(0, gy0, W, gy1 - gy0);
-  ctx.save(); ctx.beginPath(); ctx.rect(0, gy0, W, gm - gy0); ctx.clip();
-  ctx.fillStyle = lg(gy0, gm, "#3a4258", "#505a76"); ctx.fillRect(0, gy0, W, gm - gy0);
-  for (let i = 0; i < 9; i++) { const x = i * 100 - 20; ctx.fillStyle = "#2a3044"; ctx.fillRect(x, gy0 + 12, 92, 90); ctx.fillStyle = "#3a425a"; for (let r = 0; r < 2; r++) ctx.fillRect(x, gy0 + 30 + r * 38, 92, 4); for (let c = 0; c < 3; c++) for (let r = 0; r < 2; r++) { ctx.fillStyle = ["#a77a3a", "#4a7fb5", "#b44a3a"][(i + c + r) % 3]; ctx.globalAlpha = .6; ctx.fillRect(x + 6 + c * 29, gy0 + 36 + r * 38 - 22, 24, 22); ctx.globalAlpha = 1; } }
-  // Stapler fährt durch die Halle
-  const fx = (gt * 38) % 1000 - 100; ctx.fillStyle = "#d21f1f"; rr(fx, gm - 30, 54, 20, 4); ctx.fill(); ctx.fillStyle = "#222"; ctx.fillRect(fx + 54, gm - 56, 4, 46); ctx.beginPath(); ctx.arc(fx + 12, gm - 8, 7, 0, 7); ctx.arc(fx + 42, gm - 8, 7, 0, 7); ctx.fill(); ctx.fillStyle = "#ffc400"; ctx.fillRect(fx + 18, gm - 40, 14, 4);
+  ctx.fillStyle = "#cfd5df"; ctx.fillRect(0, 0, W, H);
+  // Rückwand: oben Glas mit Blick in die Halle, unten Sichtschutz
+  const wy0 = 36, wm = 76, wy1 = 124;
+  ctx.fillStyle = "#6c7a96"; ctx.fillRect(0, wy0, W, wy1 - wy0);
+  ctx.save(); ctx.beginPath(); ctx.rect(0, wy0, W, wm - wy0); ctx.clip(); ctx.fillStyle = lg(wy0, wm, "#3a4258", "#505a76"); ctx.fillRect(0, wy0, W, wm - wy0);
+  for (let i = 0; i < 9; i++) { const x = i * 100 - 20; ctx.fillStyle = "#2a3044"; ctx.fillRect(x, wy0 + 6, 92, 40); for (let c = 0; c < 3; c++) { ctx.fillStyle = ["#a77a3a", "#4a7fb5", "#b44a3a"][(i + c) % 3]; ctx.globalAlpha = .6; ctx.fillRect(x + 6 + c * 29, wy0 + 12, 24, 22); ctx.globalAlpha = 1; } }
+  const fx = (gt * 30) % 900 - 80; ctx.fillStyle = "#d21f1f"; rr(fx, wm - 22, 40, 14, 3); ctx.fill(); ctx.fillStyle = "#222"; ctx.fillRect(fx + 40, wm - 40, 3, 32); ctx.beginPath(); ctx.arc(fx + 9, wm - 6, 5, 0, 7); ctx.arc(fx + 31, wm - 6, 5, 0, 7); ctx.fill();
   ctx.restore();
-  // Sichtschutz (Milchglasfolie, untere Hälfte)
-  ctx.fillStyle = "#eef3f8"; ctx.fillRect(0, gm, W, gy1 - gm); ctx.fillStyle = "rgba(180,200,225,.35)"; for (let x = 0; x < W; x += 6) ctx.fillRect(x, gm, 1, gy1 - gm);
-  ctx.fillStyle = "rgba(255,255,255,.7)"; for (let x = 0; x < W; x += 40) for (let y = gm + 6; y < gy1; y += 22) ctx.fillRect(x + ((y / 22 | 0) % 2) * 20, y, 3, 3);
-  ctx.fillStyle = "#c0a000"; ctx.fillRect(0, gm - 2, W, 3); // Folienkante
-  // Pfosten
-  ctx.fillStyle = "#8a93a8"; for (let x = 0; x <= W; x += 160) ctx.fillRect(x - 4, gy0 - 6, 8, gy1 - gy0 + 10); ctx.fillRect(0, gy0 - 6, W, 6); ctx.fillRect(0, gy1, W, 6);
+  ctx.fillStyle = "#eef3f8"; ctx.fillRect(0, wm, W, wy1 - wm); ctx.fillStyle = "rgba(180,200,225,.35)"; for (let x = 0; x < W; x += 6) ctx.fillRect(x, wm, 1, wy1 - wm);
+  ctx.fillStyle = "rgba(255,255,255,.7)"; for (let x = 0; x < W; x += 40) for (let y = wm + 5; y < wy1; y += 18) ctx.fillRect(x + ((y / 18 | 0) % 2) * 20, y, 3, 3);
+  ctx.fillStyle = "#c0a000"; ctx.fillRect(0, wm - 2, W, 3);
+  ctx.fillStyle = "#8a93a8"; for (let x = 0; x <= W; x += 200) ctx.fillRect(x - 4, wy0 - 4, 8, wy1 - wy0 + 4); ctx.fillRect(0, wy0 - 4, W, 5); ctx.fillRect(0, wy1, W, 5);
   // Boden
-  ctx.fillStyle = lg(224, H, "#5d6a86", "#2e3650"); ctx.fillRect(0, 224, W, H - 224);
-  ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.lineWidth = 1; for (let x = -200; x < W + 200; x += 70) { ctx.beginPath(); ctx.moveTo(400 + (x - 400) * .5, 224); ctx.lineTo(400 + (x - 400) * 1.8, H); ctx.stroke(); } for (let y = 250; y < H; y += 34) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
-  // Tür-Hinweis rechts
-  ctx.fillStyle = "rgba(0,0,0,.18)"; ctx.fillRect(W - 8, 224, 8, H);
+  ctx.fillStyle = lg(129, H, "#66738f", "#3a4260"); ctx.fillRect(0, 129, W, H - 129);
+  ctx.strokeStyle = "rgba(255,255,255,.07)"; ctx.lineWidth = 1; for (let x = 0; x <= W; x += 50) { ctx.beginPath(); ctx.moveTo(x, 129); ctx.lineTo(x, H); ctx.stroke(); } for (let y = 129; y <= H; y += 50) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(W, y); ctx.stroke(); }
+  // Seitenwände (Glas mit Sichtschutz)
+  for (const sx of [0, 764]) { ctx.fillStyle = "#e6edf4"; ctx.fillRect(sx, 129, 36, H - 129); ctx.fillStyle = "rgba(160,185,215,.5)"; for (let y = 129; y < H; y += 6) ctx.fillRect(sx, y, 36, 1); ctx.fillStyle = "#8a93a8"; ctx.fillRect(sx + (sx ? 0 : 33), 129, 3, H - 129); }
+  // Tür unten rechts
+  ctx.fillStyle = "#2a2d3a"; ctx.fillRect(560, H - 8, 140, 8); ctx.fillStyle = "rgba(210,31,31,.6)"; ctx.fillRect(572, H - 4, 116, 4); ctx.fillStyle = "rgba(255,255,255,.55)"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center"; ctx.fillText("TÜR", 630, H - 12);
+}
+function drawTableB(b) {
+  const tb = b.tb; ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(tb.x + 6, tb.y + 8, tb.w, tb.h);
+  ctx.fillStyle = lg(tb.y, tb.y + tb.h, "#b88a52", "#9a6e3a"); rr(tb.x, tb.y, tb.w, tb.h, 4); ctx.fill(); ol("#5a3c18", 2); ctx.fillStyle = "#7a5224"; ctx.fillRect(tb.x, tb.y + tb.h - 7, tb.w, 7);
+  const vert = tb.h > tb.w, cx = tb.x + tb.w / 2;
+  ctx.fillStyle = "#1a1c24"; if (vert) { rr(cx - 14, tb.y + 36, 28, 10, 2); ctx.fill(); ctx.fillStyle = b.hp <= 0 ? "#233" : "#7ab8e8"; ctx.fillRect(cx - 12, tb.y + 38, 24, 6); ctx.fillStyle = "#fff"; ctx.fillRect(cx - 12, tb.y + 66, 24, 18); ctx.fillStyle = "#c8322a"; ctx.fillRect(cx - 4, tb.y + 70, 8, 3); }
+  else { rr(tb.x + 22, tb.y + 8, 30, 10, 2); ctx.fill(); ctx.fillStyle = b.hp <= 0 ? "#233" : "#7ab8e8"; ctx.fillRect(tb.x + 24, tb.y + 10, 26, 6); ctx.fillStyle = "#fff"; ctx.fillRect(tb.x + 90, tb.y + 20, 34, 22); ctx.fillStyle = "#c8322a"; ctx.fillRect(tb.x + 102, tb.y + 26, 10, 3); }
 }
 function drawBossB(b) {
   const sc = b.s; ctx.save(); ctx.translate(b.x, b.y); ctx.scale(sc, sc); const ko = b.hp <= 0, w = b.wob > 0 ? Math.sin(b.wob * 40) * .1 * (b.wob / .5) : 0;
-  ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(0, 70, 85, 11, 0, 0, 7); ctx.fill();
   ctx.save(); ctx.translate(0, -2); ctx.rotate(w + (ko ? .18 : 0)); ctx.translate(0, 2);
   // Stuhl
   ctx.fillStyle = "#2a2d3a"; rr(-26, -98, 52, 60, 10); ctx.fill();
@@ -174,23 +177,16 @@ function drawBossB(b) {
   ctx.strokeStyle = "#8a4a3a"; ctx.lineWidth = 2; ctx.beginPath(); if (ko) { ctx.moveTo(-5, -90); ctx.lineTo(5, -90); } else if (b.face > 0 || msgs.some(m => m.who === b.id)) ctx.ellipse(0, -91, 5, 3 + Math.abs(Math.sin(t * 12)) * 2, 0, 0, 7); else { ctx.moveTo(-6, -91); ctx.quadraticCurveTo(0, -88, 6, -91); } ctx.stroke();
   if (b.cream > 0) { ctx.fillStyle = "#fff8f0"; ctx.globalAlpha = Math.min(1, b.cream); ctx.beginPath(); ctx.arc(-6, -102, 9, 0, 7); ctx.arc(7, -98, 8, 0, 7); ctx.arc(0, -92, 7, 0, 7); ctx.fill(); ctx.fillStyle = "#d83a4a"; ctx.beginPath(); ctx.arc(4, -108, 3, 0, 7); ctx.fill(); ctx.globalAlpha = 1; }
   ctx.restore();
-  // Tisch vorne
-  ctx.fillStyle = "#a07440"; rr(-78, -4, 156, 14, 3); ctx.fill(); ol("#5a3c18", 1.5); ctx.fillStyle = "#8a6030"; ctx.fillRect(-74, 10, 148, 56); ctx.strokeStyle = "#5a3c18"; ctx.lineWidth = 1.5; ctx.strokeRect(-74, 10, 148, 56); ctx.fillStyle = "#6e4a22"; ctx.fillRect(-60, 20, 54, 36);
-  // Monitor und Papiere
-  ctx.fillStyle = "#1a1c24"; rr(-70, -40, 38, 28, 3); ctx.fill(); ctx.fillStyle = ko ? "#233" : "#7ab8e8"; ctx.fillRect(-67, -37, 32, 20); ctx.fillStyle = "#333"; ctx.fillRect(-54, -12, 8, 8);
-  ctx.fillStyle = "#fff"; ctx.fillRect(36, -10, 28, 6); ctx.fillStyle = "#eee"; ctx.fillRect(40, -14, 24, 5); ctx.fillStyle = "#c8322a"; ctx.fillRect(46, -16, 8, 3);
-  // Namensschild
-  ctx.fillStyle = "#fff"; rr(8, 24, 52, 14, 2); ctx.fill(); ctx.fillStyle = "#222"; ctx.font = "bold 8px system-ui"; ctx.textAlign = "center"; ctx.fillText(b.name.split(" ")[1].toUpperCase(), 34, 34);
   // Aktenordner-Schild
   if (b.blk > 0) { ctx.save(); ctx.translate(0, -66); ctx.fillStyle = "#c8322a"; rr(-34, -34, 68, 70, 6); ctx.fill(); ol("#6a1410", 2); ctx.fillStyle = "#fff"; ctx.fillRect(-26, -8, 52, 14); ctx.fillStyle = "#222"; ctx.font = "bold 10px system-ui"; ctx.fillText("AKTE ZU", 0, 3); ctx.fillStyle = "#7a1c14"; ctx.beginPath(); ctx.arc(0, -22, 5, 0, 7); ctx.fill(); ctx.restore(); }
   if (ko) { ctx.fillStyle = "#fff"; ctx.font = "bold 18px system-ui"; ctx.textAlign = "left"; const zz = (t * 2) % 1; ctx.globalAlpha = 1 - zz; ctx.fillText("Z", 24, -128 - zz * 20); ctx.globalAlpha = 1; }
   ctx.restore();
   // Nervenbalken
-  const bx = b.x - 44, by = b.y - 150 * sc; rr(bx, by, 88, 12, 5); ctx.fillStyle = "rgba(10,12,20,.8)"; ctx.fill(); ctx.fillStyle = b.hp > 50 ? "#5fe05f" : b.hp > 25 ? "#f2c230" : "#e8302a"; ctx.fillRect(bx + 3, by + 3, 82 * b.hp / 100, 6);
+  const bx = b.x - 44, by = Math.max(2, b.y - 112 * sc - 14); rr(bx, by, 88, 12, 5); ctx.fillStyle = "rgba(10,12,20,.8)"; ctx.fill(); ctx.fillStyle = b.hp > 50 ? "#5fe05f" : b.hp > 25 ? "#f2c230" : "#e8302a"; ctx.fillRect(bx + 3, by + 3, 82 * b.hp / 100, 6);
   ctx.fillStyle = "#fff"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center"; ctx.fillText(b.name, b.x, by - 4);
 }
 function drawEmployee() {
-  const x = 78, y = 372, th = emp > 0 ? Math.sin(emp / .25 * Math.PI) : 0; ctx.save(); ctx.translate(x, y); ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(0, 4, 30, 6, 0, 0, 7); ctx.fill();
+  const x = KX, y = KY, th = emp > 0 ? Math.sin(emp / .25 * Math.PI) : 0; ctx.save(); ctx.translate(x, y); ctx.scale(.66, .66); ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(0, 4, 30, 6, 0, 0, 7); ctx.fill();
   ctx.lineCap = "round"; ctx.strokeStyle = "#233a68"; ctx.lineWidth = 11; ctx.beginPath(); ctx.moveTo(-8, -54); ctx.lineTo(-10, -4); ctx.moveTo(8, -54); ctx.lineTo(10, -4); ctx.stroke();
   ctx.fillStyle = "#101014"; rr(-18, -8, 16, 9, 3); ctx.fill(); rr(2, -8, 16, 9, 3); ctx.fill();
   rr(-20, -112, 40, 62, 10); ctx.fillStyle = lg(-112, -50, "#ff8a2a", "#d85a08"); ctx.fill(); ol("#7a3204", 1.8); ctx.fillStyle = "#dfe4ec"; ctx.fillRect(-20, -92, 40, 5); ctx.fillRect(-20, -76, 40, 5);
@@ -223,13 +219,13 @@ function overlay(title, sub, lines) {
 function render() {
   ctx.setTransform(SC * DPR, 0, 0, SC * DPR, 0, 0); ctx.clearRect(0, 0, W, H);
   if (shake > 0) ctx.translate((Math.random() - .5) * 6, (Math.random() - .5) * 4);
-  drawRoom(); for (const b of BOSS) drawBossB(b); drawEmployee(); for (const s of shots) drawShot(s);
+  drawRoom(); for (const b of [BOSS[0], BOSS[2], BOSS[1]]) { drawBossB(b); drawTableB(b); } drawEmployee(); for (const s of shots) drawShot(s);
   for (const p of parts) { ctx.globalAlpha = Math.max(0, 1 - p.t / p.life); if (p.txt) { ctx.fillStyle = p.c; ctx.font = (p.big ? "bold 34px" : "bold 20px") + " system-ui"; ctx.textAlign = "center"; ctx.fillText(p.txt, p.x, p.y); } else { ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.s, p.s); } } ctx.globalAlpha = 1;
   if (state === "play" || state === "end") {
-    ctx.fillStyle = "rgba(10,12,20,.78)"; rr(10, 8, 600, 34, 8); ctx.fill(); ctx.fillStyle = "#d4ff1f"; ctx.font = "bold 14px system-ui"; ctx.textAlign = "left"; ctx.fillText("Beschwerde " + Math.min(round + 1, COMPL.length) + "/" + COMPL.length + ": " + COMPL[Math.min(round, COMPL.length - 1)][0], 20, 22); ctx.fillStyle = "#fff"; ctx.font = "13px system-ui"; ctx.fillText("Punkte " + score + (phase === 1 ? " · Zeit " + Math.max(0, Math.ceil(18 - phT)) : phase === 0 ? " · Mach dich bereit" : ""), 20, 37);
-    if (state === "play" && phase === 1) { ctx.fillStyle = "rgba(255,255,255,.8)"; ctx.font = "13px system-ui"; ctx.textAlign = "right"; ctx.fillText("Tippe auf einen Chef, um zu werfen. Rotes Schild = Abwehr!", W - 12, 60); }
+    ctx.fillStyle = "rgba(10,12,20,.78)"; rr(10, 4, 600, 32, 8); ctx.fill(); ctx.fillStyle = "#d4ff1f"; ctx.font = "bold 14px system-ui"; ctx.textAlign = "left"; ctx.fillText("Beschwerde " + Math.min(round + 1, COMPL.length) + "/" + COMPL.length + ": " + COMPL[Math.min(round, COMPL.length - 1)][0], 20, 18); ctx.fillStyle = "#fff"; ctx.font = "13px system-ui"; ctx.fillText("Punkte " + score + (phase === 1 ? " · Zeit " + Math.max(0, Math.ceil(18 - phT)) : phase === 0 ? " · Mach dich bereit" : ""), 20, 32);
+    if (state === "play" && phase === 0) { ctx.fillStyle = "rgba(255,255,255,.9)"; ctx.font = "13px system-ui"; ctx.textAlign = "right"; ctx.fillText("Tippe auf einen Chef zum Werfen. Rotes Schild = Abwehr!", W - 12, 52); }
   }
-  for (const m of msgs) { ctx.globalAlpha = Math.min(1, m.t * 3); if (m.who === "E") bubble(30, 190, m.text, "#e06a10", 74); else { const b = BOSS.find(x => x.id === m.who); bubble(b.x - 90, b.y - 190 * b.s, m.text, "#3a4a78", b.x); } ctx.globalAlpha = 1; }
+  for (const m of msgs) { ctx.globalAlpha = Math.min(1, m.t * 3); if (m.who === "E") bubble(380, 300, m.text, "#e06a10", KX); else { const b = BOSS.find(x => x.id === m.who); bubble(b.x - 90, Math.max(46, b.y - 112 * b.s - 52), m.text, "#3a4a78", b.x); } ctx.globalAlpha = 1; }
   ctx.textAlign = "center";
   if (state === "title") overlay("BESCHWERDE-BÜRO", "Kurt geht in den Glaskasten", ["Kurt hat 6 Beschwerden: Stunden, Arbeit, Urlaub …", "Tippe auf einen Chef, um etwas zu werfen: Flieger, Locher, Kaffee, Torte.", "Rotes Schild heißt: Abwehr. Warte, bis es weg ist!"]);
   if (state === "end") overlay("FEIERABEND!", "Punkte: " + score, [score < 300 ? "Brav beschwert." : score < 600 ? "Echter Beschwerdeführer!" : "Betriebsrats-Legende!", "Rekord: " + best]);
