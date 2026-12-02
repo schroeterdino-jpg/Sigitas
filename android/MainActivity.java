@@ -66,7 +66,7 @@ public class MainActivity extends Activity {
             @JavascriptInterface public boolean sprechenL(String t, float hoehe, String sprache) {
                 if (!ttsOk) return false;
                 if (!sprache.equals(aktSprache)) {
-                    int r = tts.setLanguage(new Locale(sprache, sprache.equals("de") ? "DE" : "RU"));
+                    int r = tts.setLanguage(new Locale(sprache, sprache.equals("de") ? "DE" : sprache.equals("tr") ? "TR" : "RU"));
                     if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) return false;
                     aktSprache = sprache;
                 }
