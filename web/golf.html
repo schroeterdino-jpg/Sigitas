@@ -182,13 +182,17 @@ const HOLES = [
  { n: "Лифт", par: 4, hx: 710, hw: 46, walls: [{ x: 380, y: 152, w: 26, h: 200 }], sp: [{ x: 230, w: 60 }], mv: [{ x0: 520, x1: 520, y0: 110, y1: 250, w: 70, h: 24, sp: 1.1, vert: 1 }], wind: [] },
  { n: "Босс-уровень", par: 5, hx: 722, hw: 50, walls: [{ x: 250, y: 242, w: 26, h: 110 }, { x: 400, y: 172, w: 26, h: 180 }, { x: 560, y: 232, w: 26, h: 120 }], sp: [{ x: 300, w: 60 }], mv: [{ x0: 450, x1: 540, y: 292, w: 56, h: 60, sp: 1.6, dir: 0 }], wind: [{ x: 300, w: 400, ax: 160 }] }
 ];
+const TXM = {
+  start: ["Так, ребята, работаем!", "Я Марио Вильгельм. Склад — не спортзал!", "Только быстро, у нас отгрузка.", "Кто разрешил гольф на складе?"],
+  good: ["Неплохой удар. Засчитаю.", "Ладно, красиво.", "Вот так бы и работали."], bad: ["Это не по инструкции.", "Стеллаж не трогать!", "Коробка стоит денег."], wall: ["Осторожно со стеллажами!", "Аккуратнее, пожалуйста."]
+};
 const TXG = {
   shoot: ["Ну, понеслась!", "Держись, коробка!", "Хуяк!", "Поехали, блядь!"], wall: ["Ёб твою мать, стеллаж!", "Блядь, стена!", "Кто тут стеллаж поставил?!"],
   spring: ["Бо-инг! Йеху, нахрен!", "Пружина, сука!"], vasya: ["Вася, уйди, долбоёб!", "Вася, ёб твою мать!"], oob: ["Пиздец, улетело в Польшу!", "Блин, на парковку улетело!"],
   in: ["В лузу, сука!", "Красавчик, нахрен!", "Вот так, блядь!"], ace: ["С ПЕРВОГО, БЛЯДЬ!!!", "Гений, нахрен! С первого!"], wind: ["Ветер, блядь!", "Откуда сквозняк, сука?"],
   bad: ["Сигитас, ты косой, что ли?", "Я такое не оплачу!", "Руки из жопы!"], good: ["Сигитас, молодец!", "Ого, красиво!", "Начальник будет в шоке!"]
 };
-let state = "title", paused = false, hi = 0, strokes = 0, total = 0, results = [], ang = 45, pw = 0, pdir = 1, charging = false, ball = null, rest = null, shotT = 0, kick = 0, shake = 0, parts = [], gt = 0, best = 0, endT = 0, lastBuf = "", sunk = null, bouncesW = 0;
+let trail = [], state = "title", paused = false, hi = 0, strokes = 0, total = 0, results = [], ang = 45, pw = 0, pdir = 1, charging = false, ball = null, rest = null, shotT = 0, kick = 0, shake = 0, parts = [], gt = 0, best = 0, endT = 0, lastBuf = "", sunk = null, bouncesW = 0;
 try { best = +localStorage.getItem("sg_gbest") || 0; } catch (e) { }
 const K = { up: 0, dn: 0 };
 function say(who, text, dur = 2.4, speak = true) { msgs = msgs.filter(m => m.who !== who); msgs.push({ who, text, t: dur, max: dur }); if (speak) talk(text, who); }
@@ -200,7 +204,7 @@ function hole() { return HOLES[hi]; }
 function moverRect(m) { const k = (Math.sin(gt * m.sp) + 1) / 2; if (m.vert) return { x: m.x0, y: m.y0 + (m.y1 - m.y0) * k, w: m.w, h: m.h, vx: 0, vy: Math.cos(gt * m.sp) * m.sp * (m.y1 - m.y0) / 2 }; return { x: m.x0 + (m.x1 - m.x0) * k, y: m.y, w: m.w, h: m.h, vx: Math.cos(gt * m.sp) * m.sp * (m.x1 - m.x0) / 2, vy: 0 }; }
 function startHole() {
   const H = hole(); strokes = 0; ball = { x: 192, y: FLOOR - 16 - BR, vx: 0, vy: 0, rot: 0, fly: false }; rest = { x: ball.x, y: ball.y }; state = "aim"; ang = 45; pw = 0; charging = false; msgs = []; sunk = null; lx = ball.x - 92; h = 16;
-  say("S", "Лунка " + (hi + 1) + ": " + H.n, 2.6, true);
+  say("S", "Лунка " + (hi + 1) + ": " + H.n, 2.6, true); if (Math.random() < .7) say("M", pick(TXM.start), 3, false);
 }
 function startGame() { hi = 0; total = 0; results = []; nerves = 0; startHole(); }
 function launch() {
@@ -215,9 +219,9 @@ function settle() {
 }
 function endHole(sank) {
   const H = hole(), sc = sank ? strokes : 10; results.push(sc); total += sc; state = "holeEnd"; endT = 0;
-  if (sank) { SFX.win(); say("S", strokes === 1 ? pick(TXG.ace) : pick(TXG.in), 2.4); say("N", pick(TXG.good), 2.4); } else { SFX.oob(); say("S", "Лимит ударов, блядь!", 2.4); }
+  if (sank) { SFX.win(); say("S", strokes === 1 ? pick(TXG.ace) : pick(TXG.in), 2.4); say("N", pick(TXG.good), 2.4); say("M", pick(TXM.good), 2.6, false); } else { SFX.oob(); say("S", "Лимит ударов, блядь!", 2.4); }
 }
-function oob() { SFX.oob(); say("S", pick(TXG.oob), 2); strokes++; ball.x = rest.x; ball.y = rest.y; ball.vx = ball.vy = 0; ball.fly = false; state = "aim"; pw = 0; h = Math.max(16, Math.min(250, FLOOR - (ball.y + BR))); if (strokes >= 9) endHole(false); }
+function oob() { SFX.oob(); say("S", pick(TXG.oob), 2); say("M", pick(TXM.bad), 2.4, false); strokes++; ball.x = rest.x; ball.y = rest.y; ball.vx = ball.vy = 0; ball.fly = false; state = "aim"; pw = 0; h = Math.max(16, Math.min(250, FLOOR - (ball.y + BR))); if (strokes >= 9) endHole(false); }
 function wallsAll() { const H = hole(), r = []; for (const w of H.walls) r.push({ x: w.x, y: w.y, w: w.w, h: w.h, vx: 0, vy: 0, k: "w" }); for (const m of H.mv) { const q = moverRect(m); q.k = "m"; r.push(q); } return r; }
 function windAt(x) { const H = hole(); for (const w of H.wind) if (x > w.x && x < w.x + w.w) return w.ax; return 0; }
 function physics(dt) {
@@ -234,16 +238,16 @@ function physics(dt) {
         if (d < .001) { nx = 0; ny = -1; d = 0; } else { nx = dx / d; ny = dy / d; }
         ball.x += nx * (BR - d); ball.y += ny * (BR - d);
         const vn = ball.vx * nx + ball.vy * ny;
-        if (vn < 0) { const rel = vn - (nx * w.vx + ny * w.vy); const e = w.k === "m" ? .6 : .5; ball.vx -= (1 + e) * vn * nx; ball.vy -= (1 + e) * vn * ny; if (w.k === "m") { ball.vx += w.vx * .8; ball.vy += w.vy * .8; } if (Math.abs(vn) > 90) { SFX.wall(); shake = .1; if (Math.random() < .5) say("S", w.k === "m" ? pick(TXG.vasya) : pick(TXG.wall), 1.6); } }
+        if (vn < 0) { const rel = vn - (nx * w.vx + ny * w.vy); const e = w.k === "m" ? .6 : .5; ball.vx -= (1 + e) * vn * nx; ball.vy -= (1 + e) * vn * ny; if (w.k === "m") { ball.vx += w.vx * .8; ball.vy += w.vy * .8; } if (Math.abs(vn) > 90) { SFX.wall(); shake = .1; if (w.k === "w" && Math.random() < .25) say("M", pick(TXM.wall), 2, false); if (Math.random() < .5) say("S", w.k === "m" ? pick(TXG.vasya) : pick(TXG.wall), 1.6); } }
       }
     }
     for (const sp of H.sp) if (ball.x > sp.x && ball.x < sp.x + sp.w && ball.y + BR >= FLOOR - 14 && ball.vy > 0) { ball.y = FLOOR - 14 - BR; ball.vy = -Math.max(Math.abs(ball.vy) * 1.05, 660); SFX.spring(); say("S", pick(TXG.spring), 1.6); }
     if (ball.y + BR >= FLOOR) {
       const inH = ball.x > H.hx + 6 && ball.x < H.hx + H.hw - 6;
-      if (inH) { sunk = { t: 0 }; ball.fly = false; ball.vx = ball.vy = 0; state = "sink"; SFX.drop(); return; }
+      if (inH) { sunk = { t: 0 }; ball.fly = false; ball.vx = ball.vy = 0; state = "sink"; SFX.drop(); for (let q = 0; q < 16; q++) parts.push({ x: H.hx + H.hw / 2, y: FLOOR, vx: rnd(-120, 120), vy: rnd(-260, -80), t: 0, life: .8, c: pick(["#ffe600", "#ff8a2a", "#fff"]), s: 4 }); return; }
       const onEdge = ball.x > H.hx && ball.x < H.hx + H.hw;
       ball.y = FLOOR - BR;
-      if (ball.vy > 0) { ball.vy = -ball.vy * .42; if (ball.vy > -45) ball.vy = 0; else SFX.bounce(); }
+      if (ball.vy > 0) { ball.vy = -ball.vy * .42; if (ball.vy > -45) ball.vy = 0; else { SFX.bounce(); for (let q = 0; q < 4; q++) parts.push({ x: ball.x, y: FLOOR - 4, vx: rnd(-50, 50), vy: rnd(-80, -20), t: 0, life: .4, c: "#b8bac8", s: 3 }); } }
       if (ball.vy === 0 || Math.abs(ball.vy) < 60) { const f = 380 * sd; ball.vx = Math.abs(ball.vx) <= f ? 0 : ball.vx - Math.sign(ball.vx) * f; }
     }
     if (ball.x < -30 || ball.x > W + 30 || ball.y > H_MAX) { oob(); return; }
@@ -264,7 +268,7 @@ function update(dt) {
     if (charging) { pw += pdir * 1.05 * dt; if (pw > 1) { pw = 1; pdir = -1; } if (pw < 0) { pw = 0; pdir = 1; } }
     const want = ball.x - 92; lx += (want - lx) * Math.min(1, dt * 6);
   }
-  if (state === "fly") physics(dt);
+  if (state === "fly") { physics(dt); trail.push([ball.x, ball.y]); if (trail.length > 14) trail.shift(); } else trail.length = 0;
   if (state === "sink") { sunk.t += dt; gt += dt; if (sunk.t > .6) endHole(true); }
 }
 function pressShot() { if (state === "aim") { charging = true; pw = 0; pdir = 1; ac(); } }
@@ -307,14 +311,20 @@ function drawBgG() {
   for (let x = 60; x < W; x += 180) { ctx.fillStyle = "#e8e4c0"; ctx.fillRect(x, 16, 70, 6); ctx.fillStyle = "rgba(255,250,200,.07)"; ctx.beginPath(); ctx.moveTo(x, 22); ctx.lineTo(x + 70, 22); ctx.lineTo(x + 130, FLOOR); ctx.lineTo(x - 60, FLOOR); ctx.fill(); }
   // Hintere Regalreihen (Silhouetten)
   for (let i = 0; i < 9; i++) { const x = i * 100 - 10; ctx.fillStyle = "#262a3a"; ctx.fillRect(x, 150, 92, 202); ctx.fillStyle = "#2f3548"; for (let r = 0; r < 4; r++) ctx.fillRect(x, 150 + r * 50, 92, 5); for (let r = 0; r < 4; r++) for (let c = 0; c < 3; c++) { const b = BOXC[(i + r + c) % 5]; ctx.fillStyle = b[2]; ctx.globalAlpha = .55; ctx.fillRect(x + 6 + c * 29, 160 + r * 50, 24, 32); } ctx.globalAlpha = 1; }
+  // Banner und Pfosten
+  ctx.fillStyle = "#1b1e2a"; for (const x of [530, 690]) { ctx.fillRect(x, 16, 3, 36); } rr(515, 52, 190, 22, 4); ctx.fillStyle = "#e0a800"; ctx.fill(); ctx.fillStyle = "#16161a"; ctx.font = "bold 11px system-ui"; ctx.textAlign = "center"; ctx.fillText("БЕЗОПАСНОСТЬ ПРЕЖДЕ ВСЕГО", 610, 67);
   // Firmenschild
   rr(300, 50, 200, 40, 6); ctx.fillStyle = "#0a5aa8"; ctx.fill(); ol("#fff", 2); ctx.fillStyle = "#fff"; ctx.font = "bold 22px system-ui"; ctx.textAlign = "center"; ctx.fillText("DE LAVAL", 400, 78);
   // Boden
-  ctx.fillStyle = lg(FLOOR, H + 40, "#6c7080", "#40434f"); ctx.fillRect(0, FLOOR, W, 60);
+  ctx.fillStyle = lg(FLOOR, H + 40, "#7a7e90", "#40434f"); ctx.fillRect(0, FLOOR, W, 60);
+  ctx.strokeStyle = "rgba(0,0,0,.18)"; ctx.lineWidth = 1; for (let x = 0; x < W; x += 80) { ctx.beginPath(); ctx.moveTo(x, FLOOR + 8); ctx.lineTo(x - 18, H); ctx.stroke(); } ctx.beginPath(); ctx.moveTo(0, FLOOR + 30); ctx.lineTo(W, FLOOR + 30); ctx.stroke();
+  ctx.fillStyle = "rgba(255,255,255,.06)"; ctx.fillRect(0, FLOOR + 8, W, 3);
+  for (let x = 60; x < W; x += 180) { ctx.fillStyle = "rgba(255,250,200,.05)"; ctx.beginPath(); ctx.ellipse(x + 35, FLOOR + 22, 90, 10, 0, 0, 7); ctx.fill(); }
   const Hh = hole(); hazard(0, FLOOR + 2, Hh.hx, 6); hazard(Hh.hx + Hh.hw, FLOOR + 2, W - Hh.hx - Hh.hw, 6);
   // Loch
   ctx.fillStyle = "#07070a"; ctx.fillRect(Hh.hx, FLOOR, Hh.hw, 80); ctx.fillStyle = "#1a1a22"; ctx.fillRect(Hh.hx - 3, FLOOR, 3, 10); ctx.fillRect(Hh.hx + Hh.hw, FLOOR, 3, 10);
-  const px = Hh.hx + Hh.hw + 6; ctx.strokeStyle = "#ddd"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(px, FLOOR); ctx.lineTo(px, FLOOR - 90); ctx.stroke(); ctx.fillStyle = "#e8302a"; ctx.beginPath(); ctx.moveTo(px, FLOOR - 90); ctx.lineTo(px + 34, FLOOR - 78); ctx.lineTo(px, FLOOR - 66); ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = "bold 12px system-ui"; ctx.textAlign = "left"; ctx.fillText(hi + 1, px + 6, FLOOR - 74);
+  { const gl = ctx.createRadialGradient(Hh.hx + Hh.hw / 2, FLOOR, 4, Hh.hx + Hh.hw / 2, FLOOR, 70); gl.addColorStop(0, "rgba(255,230,80," + (.35 + .15 * Math.sin(gt * 5)) + ")"); gl.addColorStop(1, "rgba(255,230,80,0)"); ctx.fillStyle = gl; ctx.fillRect(Hh.hx - 70, FLOOR - 70, Hh.hw + 140, 70); }
+  const px = Hh.hx + Hh.hw + 6; ctx.strokeStyle = "#ddd"; ctx.lineWidth = 3; ctx.beginPath(); ctx.moveTo(px, FLOOR); ctx.lineTo(px, FLOOR - 90); ctx.stroke(); const wv = Math.sin(gt * 6) * 3; ctx.fillStyle = "#e8302a"; ctx.beginPath(); ctx.moveTo(px, FLOOR - 90); ctx.quadraticCurveTo(px + 18, FLOOR - 88 + wv, px + 34, FLOOR - 78 + wv); ctx.quadraticCurveTo(px + 18, FLOOR - 72 + wv, px, FLOOR - 66); ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = "bold 12px system-ui"; ctx.textAlign = "left"; ctx.fillText(hi + 1, px + 6, FLOOR - 74);
   // Wind
   for (const w of Hh.wind) { ctx.fillStyle = "rgba(180,220,255,.06)"; ctx.fillRect(w.x, 30, w.w, FLOOR - 30); ctx.strokeStyle = "rgba(200,230,255,.35)"; ctx.lineWidth = 2; for (let i = 0; i < 9; i++) { const y = 70 + i * 30, off = ((gt * 160 * Math.sign(w.ax) + i * 77) % 90 + 90) % 90; ctx.beginPath(); ctx.moveTo(w.x + 20 + i * 45 % (w.w - 60) + off % 40, y); ctx.lineTo(w.x + 20 + i * 45 % (w.w - 60) + off % 40 + 22 * Math.sign(w.ax), y); ctx.stroke(); }
     const fx = w.ax < 0 ? w.x + w.w + 4 : w.x - 30; ctx.fillStyle = "#555a68"; ctx.fillRect(fx + 12, FLOOR - 60, 6, 60); ctx.save(); ctx.translate(fx + 15, FLOOR - 96); ctx.rotate(gt * 14); ctx.fillStyle = "#9aa0b0"; for (let i = 0; i < 3; i++) { ctx.rotate(2.094); ctx.beginPath(); ctx.ellipse(0, -14, 5, 16, 0, 0, 7); ctx.fill(); } ctx.restore(); }
@@ -325,6 +335,8 @@ function drawBgG() {
   for (const m of Hh.mv) { const q = moverRect(m); drawCart(q); }
 }
 function drawShelf(x, y, w, hh) {
+  ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.fillRect(x + 4, FLOOR - 2, w + 8, 4);
+  ctx.fillStyle = "#e0a000"; ctx.fillRect(x - 2, y, 3, hh); ctx.fillRect(x + w - 1, y, 3, hh);
   ctx.fillStyle = "#506690"; ctx.fillRect(x, y, w, hh); ctx.fillStyle = "#7b92c0"; ctx.fillRect(x, y, w, 4); ctx.fillStyle = "#34456a"; ctx.fillRect(x + w - 3, y, 3, hh);
   const n = Math.max(1, Math.floor(hh / 46)); for (let i = 0; i < n; i++) { const b = BOXC[(i + (x / 20 | 0)) % 5]; for (let c = 0; c < Math.max(1, Math.floor(w / 40)); c++) { ctx.fillStyle = b[1]; ctx.fillRect(x + 2 + c * 40, y + 8 + i * 46, Math.min(34, w - 4), 32); ctx.strokeStyle = b[2]; ctx.lineWidth = 1.5; ctx.strokeRect(x + 2 + c * 40, y + 8 + i * 46, Math.min(34, w - 4), 32); ctx.fillStyle = "#e8d8a0"; ctx.fillRect(x + 2 + c * 40 + Math.min(34, w - 4) / 2 - 3, y + 8 + i * 46, 6, 32); } }
 }
@@ -335,6 +347,26 @@ function drawCart(q) {
   if (q.h > 40) { const f = q.vx >= 0 ? 1 : -1; ctx.translate(q.w / 2, 0); ctx.fillStyle = "#ff8a2a"; rr(-8, -26, 16, 22, 4); ctx.fill(); ctx.fillStyle = "#e9bd94"; ctx.beginPath(); ctx.arc(0, -32, 8, 0, 7); ctx.fill(); ctx.fillStyle = "#e8c200"; ctx.beginPath(); ctx.arc(0, -34, 9, Math.PI, 0); ctx.fill(); ctx.fillStyle = "#222"; ctx.fillRect(f * 3, -33, 2, 2.5); }
   ctx.restore();
 }
+function drawMario(x, talk) {
+  const y = FLOOR + 2, bob = talk ? Math.sin(t * 14) * 1.2 : 0; ctx.save(); ctx.translate(x, y); ctx.scale(1.25, 1.25);
+  ctx.fillStyle = "rgba(0,0,0,.25)"; ctx.beginPath(); ctx.ellipse(0, 0, 16, 4, 0, 0, 7); ctx.fill();
+  ctx.lineCap = "round"; ctx.strokeStyle = "#1c3c78"; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(-4, -30); ctx.lineTo(-5, -6); ctx.moveTo(4, -30); ctx.lineTo(5, -6); ctx.stroke();
+  ctx.strokeStyle = "#2f62b8"; ctx.lineWidth = 6; ctx.beginPath(); ctx.moveTo(-4, -30); ctx.lineTo(-5, -6); ctx.moveTo(4, -30); ctx.lineTo(5, -6); ctx.stroke();
+  ctx.fillStyle = "#101014"; rr(-11, -7, 12, 7, 3); ctx.fill(); rr(0, -7, 12, 7, 3); ctx.fill(); ctx.fillStyle = "#3a3a44"; ctx.fillRect(-10, -3, 10, 1.5); ctx.fillRect(1, -3, 10, 1.5);
+  rr(-12, -62 + bob, 24, 36, 7); ctx.fillStyle = lg(-62, -26, "#3a7be0", "#2158b4"); ctx.fill(); ol("#13357a", 1.4);
+  ctx.fillStyle = "#e8eef8"; ctx.beginPath(); ctx.moveTo(-6, -62 + bob); ctx.lineTo(0, -54 + bob); ctx.lineTo(6, -62 + bob); ctx.fill(); ctx.strokeStyle = "#13357a"; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(0, -54 + bob); ctx.lineTo(0, -46 + bob); ctx.stroke();
+  ctx.fillStyle = "#9a6a2a"; ctx.fillRect(-12, -28, 24, 3);
+  ctx.strokeStyle = "#e6b88f"; ctx.lineWidth = 4.5; ctx.beginPath(); ctx.moveTo(-11, -58 + bob); ctx.lineTo(-14, -38 + bob); ctx.moveTo(11, -58 + bob); ctx.lineTo(talk ? 20 : 14, (talk ? -66 : -40) + bob); ctx.stroke();
+  ctx.fillStyle = "#e9e6d8"; rr(-22, -48 + bob, 12, 16, 2); ctx.fill(); ctx.strokeStyle = "#555"; ctx.lineWidth = 1; ctx.stroke(); ctx.fillStyle = "#555"; ctx.fillRect(-20, -44 + bob, 8, 1.2); ctx.fillRect(-20, -41 + bob, 8, 1.2); ctx.fillRect(-20, -38 + bob, 6, 1.2);
+  ctx.beginPath(); ctx.arc(0, -72 + bob, 10.5, 0, 7); ctx.fillStyle = "#eac09a"; ctx.fill(); ol("#8a5a3a", 1.2);
+  ctx.fillStyle = "#3a2a1c"; ctx.beginPath(); ctx.arc(0, -75 + bob, 10.8, Math.PI * 1.05, Math.PI * 1.95); ctx.fill();
+  ctx.strokeStyle = "#16161a"; ctx.lineWidth = 1.8; ctx.beginPath(); ctx.arc(-4.6, -72 + bob, 4, 0, 7); ctx.arc(4.6, -72 + bob, 4, 0, 7); ctx.moveTo(-0.6, -72 + bob); ctx.lineTo(0.6, -72 + bob); ctx.moveTo(-8.6, -72 + bob); ctx.lineTo(-10.5, -73 + bob); ctx.moveTo(8.6, -72 + bob); ctx.lineTo(10.5, -73 + bob); ctx.stroke();
+  ctx.fillStyle = "rgba(190,225,255,.35)"; ctx.beginPath(); ctx.arc(-4.6, -72 + bob, 3.6, 0, 7); ctx.arc(4.6, -72 + bob, 3.6, 0, 7); ctx.fill();
+  ctx.fillStyle = "#222"; ctx.fillRect(-5.6, -72.8 + bob, 2, 2); ctx.fillRect(3.6, -72.8 + bob, 2, 2);
+  ctx.strokeStyle = "#8a4a3a"; ctx.lineWidth = 1.3; ctx.beginPath(); if (talk) ctx.ellipse(0, -65 + bob, 2.6, 1.8 + Math.abs(Math.sin(t * 14)), 0, 0, 7); else { ctx.moveTo(-3, -65 + bob); ctx.lineTo(3, -65 + bob); } ctx.stroke();
+  ctx.restore();
+}
+function marioX() { return Math.max(330, hole().hx - 62); }
 function drawBox(x, y, rot) { ctx.save(); ctx.translate(x, y); ctx.rotate(rot); ctx.fillStyle = "#d9a35a"; ctx.fillRect(-BR, -BR, BR * 2, BR * 2); ctx.strokeStyle = "#7a5524"; ctx.lineWidth = 1.8; ctx.strokeRect(-BR, -BR, BR * 2, BR * 2); ctx.fillStyle = "#e8d8a0"; ctx.fillRect(-3, -BR, 6, BR * 2); ctx.fillStyle = "#0a5aa8"; ctx.font = "bold 8px system-ui"; ctx.textAlign = "center"; ctx.fillText("DL", 0, 8); ctx.restore(); }
 function trajectory() {
   const v = 150 + (charging ? pw : .5) * 650, a = ang * Math.PI / 180; let x = ball.x, y = ball.y, vx = Math.cos(a) * v, vy = -Math.sin(a) * v; ctx.fillStyle = "rgba(255,255,255,.8)";
@@ -358,14 +390,18 @@ function render() {
   if (shake > 0) ctx.translate((Math.random() - .5) * 6, (Math.random() - .5) * 4);
   if (!ball) { ball = { x: 192, y: FLOOR - 16 - BR, vx: 0, vy: 0, rot: 0 }; lx = 100; }
   drawBgG();
+  drawMario(marioX(), msgs.some(m => m.who === "M"));
   // Stapler
   ctx.save(); const kk = kick > 0 ? Math.sin(kick / .25 * Math.PI) * 16 : 0; lx += kk; carry = (state === "aim" || state === "title") ? null : null; drawLoader(); lx -= kk; ctx.restore();
   if (state === "aim" || state === "title" || state === "holeEnd" && false) { if (state === "aim") { drawBox(ball.x, ball.y, 0); trajectory(); } }
   else if (state === "fly") drawBox(ball.x, ball.y, ball.rot);
   else if (state === "sink") { const k = Math.min(1, sunk.t / .5); ctx.save(); ctx.beginPath(); ctx.rect(0, 0, W, FLOOR + 1); ctx.clip(); drawBox(hole().hx + hole().hw / 2, FLOOR - BR + k * 40, ball.rot); ctx.restore(); }
+  if (state === "fly") { for (let i = 0; i < trail.length; i++) { ctx.globalAlpha = i / trail.length * .35; ctx.fillStyle = "#fff"; ctx.fillRect(trail[i][0] - 3, trail[i][1] - 3, 6, 6); } ctx.globalAlpha = 1;
+    const sh = Math.max(.35, 1 - (FLOOR - ball.y) / 300); ctx.fillStyle = "rgba(0,0,0,.28)"; ctx.beginPath(); ctx.ellipse(ball.x, FLOOR + 3, 14 * sh, 3 * sh, 0, 0, 7); ctx.fill(); }
   for (const p of parts) { ctx.globalAlpha = 1 - p.t / p.life; ctx.fillStyle = p.c; ctx.fillRect(p.x, p.y, p.s, p.s); } ctx.globalAlpha = 1;
+  ctx.fillStyle = "rgba(255,255,230,.5)"; for (let i = 0; i < 26; i++) { const dx = (i * 97 + gt * (6 + i % 5)) % W, dy = (i * 53 + Math.sin(gt + i) * 12) % FLOOR; ctx.fillRect(dx, dy, 1.5, 1.5); }
   drawNeringa(); if (state !== "title") drawHudG();
-  for (const m of msgs) { const a = Math.min(1, m.t * 3); ctx.globalAlpha = a; if (m.who === "N") bubble(184, 58, m.text, "#2f6f78", 200); else bubble(Math.max(8, Math.min(W - 260, lx - 20)), 112, m.text, "#d21f1f", Math.max(40, Math.min(lx + 8, W - 40))); ctx.globalAlpha = 1; }
+  for (const m of msgs) { const a = Math.min(1, m.t * 3); ctx.globalAlpha = a; if (m.who === "N") bubble(184, 58, m.text, "#2f6f78", 200); else if (m.who === "M") { const mx = marioX(); bubble(Math.max(8, Math.min(W - 250, mx - 100)), FLOOR - 190, m.text, "#1f4fa8", Math.max(40, Math.min(W - 20, mx))); } else bubble(Math.max(8, Math.min(W - 260, lx - 20)), 112, m.text, "#d21f1f", Math.max(40, Math.min(lx + 8, W - 40))); ctx.globalAlpha = 1; }
   ctx.textAlign = "center";
   if (state === "title") overlayG("СКЛАД-ГОЛЬФ", "De Laval · Гольф на стаплере", ["Держи ШЛЁП — сила растёт. Отпусти — удар!", "▲ ▼ — угол. Закинь коробку в лунку. Мало ударов — круто.", "9 лунок, стеллажи, пружины и Вася с тележкой."]);
   if (state === "holeEnd") { const sc = results[results.length - 1], d = sc - hole().par; overlayG(sc >= 10 ? "МИМО!" : d <= -2 ? "ЭЙС!" : d < 0 ? "Птичка!" : d === 0 ? "Пар!" : "Болейся", sc >= 10 ? "Лимит ударов" : "Ударов: " + sc + " (пар " + hole().par + ")", ["Всего: " + total, hi >= HOLES.length - 1 ? "Это была последняя лунка!" : "Дальше: " + HOLES[hi + 1].n]); }
