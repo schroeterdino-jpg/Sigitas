@@ -50,7 +50,6 @@ function noise(d, v = .15) { if (!soundOn || !ac()) return; const n = AC.sampleR
 
 // ---------- Ozan'ın Sazı
 const HY = 322, LX = 280, LW = 100, SPD = 270, LEAD = 1.3, WIN_P = .07, WIN_G = .14, WIN_M = .19;
-const SCL = [293.66, 311.13, 369.99, 392, 440, 466.16, 523.25, 587.33];
 const LCOL = ["#ff4a5a", "#ffc828", "#38d878", "#38b8ff"];
 const OZ = { hit: ["Vallahi harikayım!", "Bu saz konuşuyor, lan!", "Helal olsun bana!", "Parmaklarım ateş!", "Şöyle çalacaksın!", "Ooo, makam tuttu!"], miss: ["Lan! Yine yanlış bastım!", "Siktir, nota kaydı!", "Hay anasını, tel koptu!", "Kahretsin, parmaklarım!", "Salak parmak, çalış!", "Ulan, ne bu şimdi!"], low: ["Dur lan, toparlıyorum!", "Hadi Ozan, hadi!"], win: ["Gördünüz mü, lan! Saz benim!", "Çay getirin, bitti!"], lose: ["Siktir! Fişi çektiler!", "Lan Nuri, ne yapıyorsun!"], intro: ["Hadi, saz hazır!", "Bugün komşu uyumayacak!"] };
 const NU = { miss: ["Yeter be! Kulaklarım!", "Kapat şunu, ulan!", "Bu ne gürültü!", "Süpürgeyle geliyorum!"], good: ["Aaa, güzel çalıyor be!", "Oynayalım mı?", "Ozan, bir tane daha!"], lose: ["Fişi çektim, iyi geceler!"] };
@@ -62,15 +61,30 @@ function talk(text, who) {
   try { if (window.speechSynthesis) { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(clean); u.lang = "tr-TR"; u.pitch = PIT[who] || .8; u.rate = 1.05; speechSynthesis.speak(u); } } catch (e) { }
 }
 function say(who, text, dur = 2.2, speak = true) { msgs = msgs.filter(m => m.who !== who); msgs.push({ who, text, t: dur }); if (speak) talk(text, who); }
-function pluck(f, v = .1) { tone(f, .5, "triangle", v, -f * .15); tone(f * 2, .25, "square", v * .35, -f * .2); tone(f * 3.01, .12, "sine", v * .25); }
+const KSC = {};
+function ksBuf(f) {
+  if (KSC[f]) return KSC[f]; const sr = AC.sampleRate, n = Math.floor(sr * 1.5), p = Math.max(2, Math.round(sr / f)), buf = AC.createBuffer(1, n, sr), d = buf.getChannelData(0), ring = new Float32Array(p); let pr = 0;
+  for (let i = 0; i < p; i++) { const w = Math.random() * 2 - 1; pr = pr * .55 + w * .45; ring[i] = pr * 2.2; }
+  let idx = 0, mx = 0; for (let i = 0; i < n; i++) { const k = (idx + 1) % p, v = ring[idx]; d[i] = v; ring[idx] = (v + ring[k]) * .5 * .9987; idx = k; if (Math.abs(v) > mx) mx = Math.abs(v); }
+  for (let i = 0; i < n; i++) d[i] /= mx || 1; return (KSC[f] = buf);
+}
+function pluck(f, v = .22) {
+  if (!soundOn || !ac()) return; const s = AC.currentTime, buf = ksBuf(f);
+  [[1, 1], [1.0035, .7], [2.003, .22]].forEach(([r, g]) => { const src = AC.createBufferSource(), gn = AC.createGain(), flt = AC.createBiquadFilter(); src.buffer = buf; src.playbackRate.value = r; flt.type = "lowpass"; flt.frequency.value = 5200; gn.gain.value = v * g * .55; src.connect(flt); flt.connect(gn); gn.connect(AC.destination); src.start(s); src.stop(s + 1.4); });
+}
 const SFX = { dum() { tone(110, .22, "sine", .22, -70); }, tek() { noise(.05, .08); tone(900, .04, "square", .02); }, ka() { noise(.04, .05); }, drone(f) { tone(f, 1.6, "triangle", .05); tone(f * 1.5, 1.6, "triangle", .025); }, sour() { tone(180, .3, "sawtooth", .12, -60); tone(193, .3, "sawtooth", .1, -60); noise(.15, .12); }, win() { [587, 740, 880, 1175].forEach((f, i) => tone(f, .25, "triangle", .1, 0, i * .12)); }, lose() { tone(300, .7, "sawtooth", .12, -250); noise(.3, .2); } };
-const LV = [{ n: "Hicaz Ezgisi", bpm: 100, bars: 10, hard: 0 }, { n: "Çiftetelli", bpm: 116, bars: 12, hard: 1 }, { n: "Zeybek Ateşi", bpm: 132, bars: 14, hard: 2 }];
-const MOT = [[[3, 1], [4, .5], [3, .5], [2, 1], [1, 1]], [[0, 1], [1, .5], [2, .5], [3, 1], [2, 1]], [[4, .5], [5, .5], [4, .5], [3, .5], [2, .5], [1, .5], [0, 1]], [[0, .5], [0, .5], [1, .5], [2, .5], [3, 1], [1, 1]], [[5, 1], [4, .5], [5, .5], [6, 1], [4, 1]], [[2, .5], [3, .5], [4, .5], [5, .5], [6, .5], [5, .5], [4, .5], [3, .5]], [[7, 1], [6, .5], [5, .5], [4, 1], [2, 1]], [[1, .5], [2, .5], [1, .5], [0, .5], [1, 1], [3, 1]]];
-function seedR(s) { return () => (s = (s * 1664525 + 1013904223) % 4294967296) / 4294967296; }
+// Kâtibim (Üsküdar'a gider iken) – traditionelle Istanbuler Türkü, a-Moll mit Leitton G#
+const PN = { "G#": 207.65, A: 220, B: 246.94, C: 261.63, D: 293.66, E: 329.63, F: 349.23, G: 392 }, PL = { "G#": 0, A: 0, B: 1, C: 1, D: 2, E: 2, F: 3, G: 3 };
+const P1 = [["E", 1], ["E", 1], ["F", .5], ["E", .5], ["F", .5], ["G", .5], ["E", 1], ["E", 1], ["D", 1], ["D", 1], ["C", 1], ["D", 1]];
+const P2 = [["E", .5], ["F", .5], ["E", .5], ["D", .5], ["C", .5], ["B", .5], ["A", 1], ["A", 1]];
+const P3 = [["E", 1], ["E", 1], ["F", .5], ["E", .5], ["F", .5], ["G", .5], ["E", 1], ["F", .5], ["D", .5], ["D", 1], ["C", 1], ["D", 1]];
+const P4 = [["A", .5], ["B", .5], ["C", 1], ["D", 1], ["E", .5], ["F", .5], ["E", .5], ["D", .5], ["C", .5], ["B", .5], ["A", 1], ["B", .5], ["D", .5], ["C", .5], ["B", 1], ["A", .5], ["G#", .5], ["A", 2]];
+const LV = [{ n: "Kâtibim", bpm: 84, rep: 1, hard: 0 }, { n: "Kâtibim - Hızlı", bpm: 104, rep: 2, hard: 1 }, { n: "Kâtibim - Fırtına", bpm: 126, rep: 2, hard: 2 }];
 function build(li) {
-  const L = LV[li], r = seedR(7 + li * 13), N = []; let b = 4; const pool = L.hard === 0 ? [0, 1, 3, 7] : L.hard === 1 ? [0, 1, 2, 3, 4, 7] : [0, 1, 2, 3, 4, 5, 6, 7];
-  for (let i = 0; i < L.bars; i++) { const m = MOT[pool[Math.floor(r() * pool.length)]]; for (const [ix, d] of m) { N.push({ b, lane: Math.min(3, ix >> 1), f: SCL[ix], hit: 0, miss: 0, jig: 0 }); b += d; } }
-  N.push({ b, lane: 0, f: SCL[0], hit: 0, miss: 0, jig: 0 }); return { N, end: b + 2 };
+  const L = LV[li], N = []; let b = 4;
+  const add = (nm, d) => { const sp = L.hard > 0 && d >= 1 ? 2 : 1, dd = d / sp; for (let i = 0; i < sp; i++) { N.push({ b, lane: PL[nm], f: PN[nm], hit: 0, miss: 0 }); b += dd; } };
+  for (let r = 0; r < L.rep; r++) for (const P of [P1, P2, P3, P4]) { for (const [nm, d] of P) add(nm, d); b += .5; }
+  return { N, end: b + 1 };
 }
 let state = "title", paused = false, gt = 0, lvl = 0, song = null, sT = 0, step = -1, score = 0, combo = 0, maxC = 0, cosku = 60, nh = 0, nm = 0, np = 0, best = [0, 0, 0], fx = [], texts = [], shake = 0, flash = 0, press = [0, 0, 0, 0], winT = 0, nuriT = 0, nuriMood = 0, miniT = 0, strum = 0, eye = 0, lastMissT = 0;
 try { best = JSON.parse(localStorage.getItem("sg_obest") || "[0,0,0]"); } catch (e) { }
@@ -79,7 +93,7 @@ function judge(l) {
   press[l] = .18; strum = .15; if (state !== "play") return; const sp = 60 / LV[lvl].bpm; let bn = null, bd = 9;
   for (const n of song.N) { if (n.hit || n.miss || n.lane !== l) continue; const d = Math.abs(n.b * sp - sT); if (d < bd) { bd = d; bn = n; } }
   if (!bn || bd > WIN_M) { if (!song.N.some(n => !n.hit && !n.miss && Math.abs(n.b * sp - sT) < .4)) { /* Fehlgriff ohne Note */ } return; }
-  bn.hit = 1; const perf = bd < WIN_P; combo++; maxC = Math.max(maxC, combo); nh++; if (perf) np++; const mul = 1 + Math.min(3, Math.floor(combo / 10)); score += (perf ? 100 : 50) * mul; cosku = Math.min(100, cosku + (perf ? 4 : 2.5)); pluck(bn.f, .13);
+  bn.hit = 1; const perf = bd < WIN_P; combo++; maxC = Math.max(maxC, combo); nh++; if (perf) np++; const mul = 1 + Math.min(3, Math.floor(combo / 10)); score += (perf ? 100 : 50) * mul; cosku = Math.min(100, cosku + (perf ? 4 : 2.5)); pluck(bn.f);
   const x = LX + l * LW + LW / 2; for (let i = 0; i < 12; i++) fx.push({ x, y: HY, vx: rnd(-140, 140), vy: rnd(-200, -20), t: 0, life: rnd(.3, .6), c: LCOL[l], s: rnd(2, 5) }); texts.push({ x, y: HY - 36, t: 0, txt: perf ? "Mükemmel!" : "İyi", c: perf ? "#fff27a" : "#bff" });
   if (combo > 0 && combo % 12 === 0) { say("O", pk(OZ.hit), 2); if (nuriMood < 2) nuriMood = 3; if (Math.random() < .6) setTimeout(() => state === "play" && say("N", pk(NU.good), 2), 1400); }
 }
@@ -93,7 +107,7 @@ function update(dt) {
   for (const p of fx) { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += 500 * dt; } fx = fx.filter(p => p.t < p.life); for (const x of texts) { x.t += dt; x.y -= 36 * dt; } texts = texts.filter(x => x.t < 1);
   if (state === "win" || state === "lose") winT += dt; if (state !== "play") return;
   const sp = 60 / LV[lvl].bpm; sT += dt; const b = sT / sp, s8 = Math.floor(b * 2);
-  if (s8 !== step) { step = s8; const k = ((s8 % 8) + 8) % 8; if (s8 >= -8) { if (k === 0 || k === 4) SFX.dum(); if (k === 2 || k === 6) SFX.tek(); if (k === 3 || k === 7) SFX.ka(); if (k === 0) SFX.drone(73.42); if (k === 4) SFX.drone(110); } }
+  if (s8 !== step) { step = s8; const k = ((s8 % 8) + 8) % 8; if (s8 >= -8) { if (k === 0 || k === 4) SFX.dum(); if (k === 2 || k === 6) SFX.tek(); if (k === 3 || k === 7) SFX.ka(); if (k === 0) SFX.drone(110); if (k === 4) SFX.drone(82.41); } }
   for (const n of song.N) if (!n.hit && !n.miss && n.b * sp < sT - WIN_M) missNote(n);
   if (cosku <= 0) { state = "lose"; winT = 0; SFX.lose(); say("O", pk(OZ.lose), 3); setTimeout(() => say("N", pk(NU.lose), 2.5), 1500); return; }
   if (b > song.end) { state = "win"; winT = 0; SFX.win(); say("O", pk(OZ.win), 3); if (score > best[lvl]) { best[lvl] = score; try { localStorage.setItem("sg_obest", JSON.stringify(best)); } catch (e) { } } }
@@ -212,7 +226,7 @@ function render() {
   ctx.setTransform(SC * DPR, 0, 0, SC * DPR, 0, 0); if (state === "play") hud();
   for (const m of msgs) { ctx.globalAlpha = Math.min(1, m.t * 3); if (m.who === "O") bubble(14, 120, m.text, "#d6a020", 110); else bubble(430, 150, m.text, "#6a4a8a", 745); ctx.globalAlpha = 1; }
   ctx.textAlign = "center";
-  if (state === "title") overlayS("OZAN'IN SAZI", "Saz tutkunu Ozan sahnede!", ["Notalar daireye gelince o telin hizasına dokun.", "Doğru vur: coşku dolsun, kombo büyüsün.", "Iskalarsan Komşu Nuri duvara vurur. Coşku bitmesin!", "3 şarkı: Hicaz, Çiftetelli, Zeybek."]);
+  if (state === "title") overlayS("OZAN'IN SAZI", "Ozan Kâtibim türküsünü çalıyor!", ["Notalar daireye gelince o telin hizasına dokun.", "Doğru vur: coşku dolsun, kombo büyüsün.", "Iskalarsan Komşu Nuri duvara vurur. Coşku bitmesin!", "Türkü: Kâtibim (Üsküdar'a gider iken) - 3 hızda."]);
   if (state === "win") { const acc = Math.round(nh / Math.max(1, nh + nm) * 100); overlayS("HARİKA!", "Puan: " + score + "  ·  %" + acc, ["Mükemmel: " + np + "   En iyi kombo: " + maxC, "Rekor: " + best[lvl], lvl < 2 ? "Sıradaki: " + LV[(lvl + 1) % 3].n : "Tüm şarkılar bitti!"], "Devam için dokun"); }
   if (state === "lose") overlayS("FİŞİ ÇEKTİLER!", "Puan: " + score, ["Komşu Nuri amfinin fişini çekti.", "Rekor: " + best[lvl]], "Tekrar dene");
   if (state !== "play") { ctx.fillStyle = "#fff"; ctx.font = "13px system-ui"; ctx.textAlign = "right"; ctx.fillText(soundOn ? "SES: AÇIK" : "SES: KAPALI", W - 12, 22); }
