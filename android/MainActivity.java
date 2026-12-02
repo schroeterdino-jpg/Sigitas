@@ -40,7 +40,7 @@ public class MainActivity extends Activity {
     private static final String QUELLE = "https://api.github.com/repos/schroeterdino-jpg/Sigitas/releases/latest";
     private String apkUrl = null;
     private volatile boolean laedt = false;
-    private TextToSpeech tts; private volatile boolean ttsOk = false;
+    private TextToSpeech tts; private volatile boolean ttsOk = false; private volatile String aktSprache = "";
 
     @Override
     protected void onCreate(Bundle s) {
@@ -62,8 +62,14 @@ public class MainActivity extends Activity {
             @JavascriptInterface public void beenden() { runOnUiThread(() -> finish()); }
             @JavascriptInterface public int version() { return eigeneVersion(); }
             @JavascriptInterface public void pruefen() { new Thread(MainActivity.this::updatePruefen).start(); }
-            @JavascriptInterface public boolean sprechen(String t, float hoehe) {
+            @JavascriptInterface public boolean sprechen(String t, float hoehe) { return sprechenL(t, hoehe, "ru"); }
+            @JavascriptInterface public boolean sprechenL(String t, float hoehe, String sprache) {
                 if (!ttsOk) return false;
+                if (!sprache.equals(aktSprache)) {
+                    int r = tts.setLanguage(new Locale(sprache, sprache.equals("de") ? "DE" : "RU"));
+                    if (r == TextToSpeech.LANG_MISSING_DATA || r == TextToSpeech.LANG_NOT_SUPPORTED) return false;
+                    aktSprache = sprache;
+                }
                 tts.setPitch(hoehe); tts.setSpeechRate(1.05f);
                 tts.speak(t, TextToSpeech.QUEUE_FLUSH, null, "h"); return true; }
             @JavascriptInterface public void installieren() { runOnUiThread(MainActivity.this::updateStarten); }
@@ -73,7 +79,7 @@ public class MainActivity extends Activity {
         tts = new TextToSpeech(this, st2 -> {
             if (st2 != TextToSpeech.SUCCESS) return;
             int r = tts.setLanguage(new Locale("ru", "RU"));
-            ttsOk = r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED;
+            ttsOk = true; aktSprache = (r != TextToSpeech.LANG_MISSING_DATA && r != TextToSpeech.LANG_NOT_SUPPORTED) ? "ru" : "";
         });
         web.loadUrl("file:///android_asset/web/index.html");
         vollbild();
