@@ -61,7 +61,7 @@ function newOrder() {
   const [r, c] = pick(free); if (!station && !carry) { palNo = palNo % 99 + 1; station = { n: palNo }; }
   const n = carry ? carry.n : station.n;
   order = { r, c, n, left: orderTime(), max: orderTime() };
-  say("N", "Паллета " + n + " → " + COLS[c] + (r + 1) + ". Давай!", 3);
+  say("N", carry ? "Паллета " + n + " → " + COLS[c] + (r + 1) + ". Давай!" : "Бери паллету на приёмке: вилы вниз ▼", 3.4, !!carry);
 }
 function startShift() {
   occ = [0, 1, 2].map(() => [0, 0, 0, 0]); delivered = 0; carry = null; station = null; h = 0; walkers = []; spawnT = 3; wob = 0;
@@ -93,10 +93,14 @@ function talk(text, who) {
 function act() {
   if (state !== "play") return; ac();
   if (!carry) {
-    if (station && Math.abs(lx + 92 - STATION) <= 28 && h <= 16) { carry = station; station = null; SFX.pick(); vx *= .5; }
+    if (station && Math.abs(lx + 92 - STATION) <= 34 && h <= 26) { carry = station; station = null; SFX.pick(); vx *= .5; }
+    else if (station) {
+      const dx = lx + 92 - STATION; say("S", "Не достаю до паллеты!", 1.8, false);
+      say("N", h > 26 ? "Опусти вилы ▼ вниз!" : dx > 0 ? "Сдай назад ◀: вилы к паллете!" : "Подъедь ▶: вилы к паллете!", 2.6, false);
+    }
     return;
   }
-  if (Math.abs(lx + 92 - STATION) <= 28 && h <= 16 && !station) { station = carry; carry = null; SFX.put(); return; }
+  if (Math.abs(lx + 92 - STATION) <= 34 && h <= 26 && !station) { station = carry; carry = null; SFX.put(); return; }
   const slot = (r, c) => ({ cx: RACK_X + COLW * (c + .5), y: HS[r] + 6 });
   const tg = slot(order.r, order.c), cx = lx + 92;
   if (Math.abs(cx - tg.cx) <= 24 && Math.abs(h - tg.y) <= 16) {
@@ -371,7 +375,10 @@ function drawStation() {
   ctx.fillStyle = "#2a2a30"; rr(STATION - 56, FLOOR - 4, 112, 8, 3); ctx.fill(); ctx.fillStyle = "#f2c230"; ctx.fillRect(STATION - 56, FLOOR - 4, 112, 2);
   rr(STATION - 40, FLOOR - 112, 80, 24, 4); ctx.fillStyle = "#1f4fa8"; ctx.fill(); ctx.fillStyle = "#fff"; ctx.font = "bold 13px system-ui"; ctx.textAlign = "center"; ctx.fillText("ПРИЁМКА", STATION, FLOOR - 95);
   ctx.fillStyle = "#555"; ctx.fillRect(STATION - 2, FLOOR - 88, 4, 84);
-  if (station) drawPallet(STATION, FLOOR - 4, station.n);
+  if (station) {
+    drawPallet(STATION, FLOOR - 4, station.n);
+    if (!carry) { const p = .5 + .5 * Math.sin(t * 6); ctx.fillStyle = "#ffe600"; ctx.beginPath(); ctx.moveTo(STATION, FLOOR - 56 - p * 6); ctx.lineTo(STATION - 9, FLOOR - 72 - p * 6); ctx.lineTo(STATION + 9, FLOOR - 72 - p * 6); ctx.fill(); ctx.strokeStyle = "rgba(255,230,0," + (.4 + p * .5) + ")"; ctx.lineWidth = 2.5; ctx.setLineDash([6, 4]); ctx.strokeRect(STATION - 46, FLOOR - 52, 92, 50); ctx.setLineDash([]); }
+  }
 }
 function bubble(x, y, text, col, tail) {
   ctx.font = "bold 14px system-ui"; const w = ctx.measureText(text).width + 20, bh = 28;
